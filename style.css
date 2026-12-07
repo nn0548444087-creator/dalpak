@@ -882,3 +882,11 @@ body.kb-open .dm-list{padding-bottom:70px}
 .cal-d.sel .cal-dot{background:var(--accent-ink);color:var(--accent)}
 .cal-day-h{display:flex;flex-direction:column;gap:2px;margin:16px 2px 10px}.cal-day-h small{color:var(--muted)}
 .cal-emp .row-sub{gap:8px;flex-wrap:wrap}.cal-span{font-weight:700;color:var(--ink)}
+
+/* memory rating on the clock screen */
+.mem-card .row{gap:10px}
+.mem-card .stars2,#mem-list .stars2{flex:none}
+.mem-v{min-width:2.2em;text-align:center}
+.mem-me{justify-content:center;font-size:.88rem}
+.mem-gap{width:34px;flex:none}
+.mem-x{flex:none;min-width:34px;padding:6px}
