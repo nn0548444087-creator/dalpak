@@ -385,6 +385,7 @@ function vClock() {
   <div class="link-row"><button class="link-btn" data-action="req-hours">${ic('plus', 'sm')}שכחתי להחתים שעון – בקשת אישור שעות</button>
   <button class="link-btn" data-action="nav" data-view="cal">${ic('cal', 'sm')}לוח שנה ופירוט השעות שלי</button>
   ${guest ? '' : `<button class="link-btn" data-action="nav" data-view="avail">${ic('cal', 'sm')}ימים שאני לא יכול לעבוד</button>`}</div>
+  ${guest ? '' : memCardHtml()}
   <h3 class="sec">המשמרות שלי השבוע</h3>
   <div class="list">${mine.length ? mine.map(s => `
     <div class="row"><div class="row-main"><div class="row-title">${fmtD(s.start)}</div>
@@ -557,6 +558,39 @@ function starsHtml(val, act, id, label = '') {
     return `<span class="st" style="--f:${f}%"><svg viewBox="0 0 24 24" aria-hidden="true">${STAR}</svg><span class="st-fill"><svg viewBox="0 0 24 24" aria-hidden="true">${STAR}</svg></span>${act ? `<button class="st-h st-l" data-action="${act}" data-id="${id}" data-v="${n - 0.5}" aria-label="${n - 0.5} כוכבים"></button><button class="st-h st-r" data-action="${act}" data-id="${id}" data-v="${n}" aria-label="${n} כוכבים"></button>` : ''}</span>`;
   }).join('')}</div>`;
 }
+/* Memory rating: a manager of tasks gives each employee 0.5–5 stars for memory; the ranking shows on the clock screen. */
+const memRows = () => (S.memRatings || []).filter(r => r.v > 0 && emp(r.id).name && !emp(r.id).guest).sort((a, b) => b.v - a.v || (emp(a.id).name || '').localeCompare(emp(b.id).name || '', 'he'));
+const memRank = rows => { let rank = 0, last = null; return rows.map((r, i) => { if (r.v !== last) { rank = i + 1; last = r.v; } return { ...r, rank }; }); };
+const memRowHtml = r => `<div class="row ${r.id === session() ? 'me-row' : ''}"><span class="rank">${['🥇', '🥈', '🥉'][r.rank - 1] || r.rank}</span>${avatar(emp(r.id), 'md')}<div class="row-main"><div class="row-title">${esc(emp(r.id).name)}</div></div>${starsHtml(r.v)}<b class="num mem-v">${fmtStar(r.v)}</b></div>`;
+function memCardHtml() {
+  // Managers only (those who see tasks); the others do not see the ranking at all.
+  if (!canV('tasks')) return '';
+  const rows = memRank(memRows()), mine = rows.find(r => r.id === session()), edit = canE('tasks');
+  if (!rows.length && !edit) return '';
+  return `<div class="sec-h"><h3 class="sec">🧠 דירוג זיכרון</h3><button class="link-btn" data-action="mem-open">${edit ? 'דירוג עובדים' : 'לכל הדירוג'}</button></div>
+  <div class="list mem-card">${rows.slice(0, 3).map(memRowHtml).join('') || '<div class="row muted">עוד לא דורגו עובדים. לחצו על "דירוג עובדים" כדי לתת כוכבים.</div>'}
+  ${mine && mine.rank > 3 ? `<div class="row muted mem-me">המקום שלך: ${mine.rank} מתוך ${rows.length}</div>` : ''}</div>`;
+}
+function memSheet() {
+  if (!canV('tasks')) return;
+  const edit = canE('tasks');
+  if (!edit) return sheet(`<h3>🧠 דירוג זיכרון</h3><div class="list">${memRank(memRows()).map(memRowHtml).join('') || '<div class="row muted">עוד לא דורגו עובדים.</div>'}</div>`);
+  const val = id => ((S.memRatings || []).find(r => r.id === id) || {}).v || 0;
+  const list = S.employees.filter(e => e.id !== 'news' && e.name && !e.guest).sort((a, b) => a.name.localeCompare(b.name, 'he'));
+  const html = `${list.map(e => `<div class="row">${avatar(e, 'md')}<div class="row-main"><div class="row-title">${esc(e.name)}</div></div>${starsHtml(val(e.id), 'mem-rate', e.id, 'דירוג זיכרון של ' + e.name)}${val(e.id) ? `<button class="btn sm mem-x" data-action="mem-rate" data-id="${e.id}" data-v="0" aria-label="מחיקת הדירוג של ${esc(e.name)}">${ic('x', 'sm')}</button>` : '<span class="mem-gap"></span>'}</div>`).join('') || '<div class="row muted">אין עובדים</div>'}`;
+  const box = document.getElementById('mem-list');
+  if (box) { box.innerHTML = html; return; }
+  sheet(`<h3>🧠 דירוג זיכרון</h3><p class="muted" style="margin:4px 0 12px">לחצו על הכוכבים כדי לדרג כל עובד (חצי כוכב בלחיצה על חצי הכוכב). רק מנהלים רואים את הדירוג.</p>
+    <div class="list" id="mem-list">${html}</div>`);
+}
+const MEM_ACT = {
+  'mem-open': () => memSheet(),
+  'mem-rate': async d => {
+    if (!canE('tasks')) return;
+    const r = await store.memRate(d.id, +d.v || 0); if (r && r.error) return toast(r.error);
+    haptic(6); renderPending = true; memSheet();
+  }
+};
 const fmtStar = v => (Math.round(v * 10) / 10).toLocaleString('he-IL', { maximumFractionDigits: 1 });
 // An employee's average over the tasks that were rated.
 function empRating(id) { const r = S.tasks.filter(t => t.empId === id && t.rating > 0); return { n: r.length, avg: r.length ? sum(r.map(t => t.rating)) / r.length : 0 }; }
@@ -3302,7 +3336,7 @@ const FUN_ACT = {
     } catch (e) { toast('השיתוף נכשל. בדקו את החיבור'); }
   },
 };
-Object.assign(ACT, FUN_ACT, SNAKE_ACT, BG_ACT, SUDOKU_ACT, DUEL_ACT, CAL_ACT);
+Object.assign(ACT, FUN_ACT, SNAKE_ACT, BG_ACT, SUDOKU_ACT, DUEL_ACT, CAL_ACT, MEM_ACT);
 FORMS['gal-up'] = async (v, f) => {
   if (!galPending || busy) return; busy = true; const list = galPending, btn = f.querySelector('button');
   try {
