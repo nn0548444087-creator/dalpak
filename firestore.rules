@@ -357,6 +357,15 @@ service cloud.firestore {
         && request.resource.data.data is string && request.resource.data.data.size() < 950000;
       allow delete: if isStaff() && (resource.data.by == myEmpId() || canEdit('admin'));
     }
+    // Memory rating: a manager of tasks rates each employee (0.5 to 5 stars); only managers of tasks see the ranking.
+    match /memRatings/{id} {
+      allow read: if canView('tasks');
+      allow create, update: if canEdit('tasks') && exists(/databases/$(database)/documents/employees/$(id))
+        && request.resource.data.keys().hasOnly(['v', 'by', 'ts'])
+        && request.resource.data.v is number && request.resource.data.v >= 0.5 && request.resource.data.v <= 5
+        && request.resource.data.by == myEmpId();
+      allow delete: if canEdit('tasks');
+    }
     // Game scores: everyone sees the tables; each employee writes only their own line per game.
     match /scores/{id} {
       allow read: if isEmp();
