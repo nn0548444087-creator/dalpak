@@ -23,7 +23,7 @@ const MAPS = { itemNotes: 'notes', itemImages: 'images', empPhotos: 'empPhotos',
 const ARRAYS = ['employees', 'shifts', 'inventory', 'drinkUpdates', 'deliveries', 'tasks', 'notifications', 'suppliers', 'orders', 'unavail', 'reels', 'reelComments', 'extras', 'messages', 'sales'];
 // Shown to everyone, never written from this list (each phone writes only its own shifts).
 // The leisure tab (gallery, game scores, backgammon games) is written only through its own functions below.
-const READONLY = { openShifts: 'openShifts', members: 'members', signups: 'signups', gallery: 'gallery', scores: 'scores', bgGames: 'bgGames', wallets: 'wallets', duels: 'duels' };
+const READONLY = { openShifts: 'openShifts', members: 'members', signups: 'signups', gallery: 'gallery', scores: 'scores', bgGames: 'bgGames', wallets: 'wallets', duels: 'duels', memRatings: 'memRatings' };
 const PUBLIC_CATS = ['drinks', 'salads'];
 // Google sign-in inside the Android app goes through the phone's own Google account picker
 // (Google does not allow signing in from inside an app's web view).
@@ -234,7 +234,7 @@ export function createCloudStore(config) {
   }
   function resetState() {
     unsubs.forEach(u => u()); unsubs = []; fresh = {};
-    ARRAYS.forEach(c => S[c] = []); S.members = []; S.signups = []; S.grades = {}; S.notes = {}; S.images = {}; S.empPhotos = {}; S.prices = {}; S.catalog = []; S.openShifts = []; S.gallery = []; S.scores = []; S.bgGames = []; S.wallets = []; S.duels = [];
+    ARRAYS.forEach(c => S[c] = []); S.members = []; S.signups = []; S.grades = {}; S.notes = {}; S.images = {}; S.empPhotos = {}; S.prices = {}; S.catalog = []; S.openShifts = []; S.gallery = []; S.scores = []; S.bgGames = []; S.wallets = []; S.duels = []; S.memRatings = [];
     synced = {}; loadedCols = new Set(); namesSynced = null; S.names = {};
     COLS.forEach(c => synced[c] = new Map());
   }
@@ -282,7 +282,7 @@ export function createCloudStore(config) {
         any('inv', 'products', 'pos') ? all('itemImages') : pub('itemImages'),
         ...(any('hours', 'inv', 'staff') ? [all('notifications')] : []),
         ...(any('inv', 'products') ? [all('itemNotes')] : []),
-        ...(can('tasks') ? [all('grades')] : []),
+        ...(can('tasks') ? [all('grades'), all('memRatings')] : []),
         ...(any('orders', 'products') ? [all('suppliers')] : []),
         ...(any('products', 'pos', 'orders', 'inv') ? [all('prices')] : []),
         ...(any('products', 'pos') ? [all('catalog')] : []),
@@ -511,6 +511,11 @@ export function createCloudStore(config) {
       catch (e) { return { error: errText(e) }; }
     },
     // Scores: one document per game and employee (scores/snake_<id>, scores/bg_<id>).
+    // Memory rating of an employee by a manager (v = 0 removes it).
+    async memRate(emp, v) {
+      try { const r = doc(db, 'memRatings', emp); await withTimeout(v ? setDoc(r, { v, by: empId, ts: Date.now() }) : deleteDoc(r)); return { ok: true }; }
+      catch (e) { return { error: errText(e) }; }
+    },
     async saveScore(game, data) {
       try { await withTimeout(setDoc(doc(db, 'scores', game + '_' + empId), { ...data, game, emp: empId, ts: Date.now() }, { merge: true })); return { ok: true }; }
       catch (e) { return { error: errText(e) }; }
