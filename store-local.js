@@ -70,7 +70,7 @@ export function createLocalStore() {
     S.notes = S.notes || {}; S.images = S.images || {}; S.empPhotos = S.empPhotos || {}; S.prices = S.prices || {}; S.catalog = S.catalog || []; S.messages = S.messages || []; S.sales = S.sales || [];
     S.suppliers = S.suppliers || []; S.orders = S.orders || []; S.unavail = S.unavail || [];
     S.reels = (S.reels || []).filter(r => r.type === 'photos' || PARTS.has(r.id)); S.reelComments = S.reelComments || []; S.extras = S.extras || [];
-    S.gallery = (S.gallery || []).filter(p => PARTS.has('g:' + p.id)); S.scores = S.scores || []; S.bgGames = S.bgGames || []; S.wallets = S.wallets || []; S.duels = S.duels || [];
+    S.gallery = (S.gallery || []).filter(p => PARTS.has('g:' + p.id)); S.scores = S.scores || []; S.bgGames = S.bgGames || []; S.wallets = S.wallets || []; S.duels = S.duels || []; S.memRatings = S.memRatings || [];
     try { session = localStorage.getItem(LS_SESSION); } catch (e) { session = null; }
     if (session && session !== 'viewer' && !S.employees.some(e => e.id === session)) session = null;
     S.currentUser = session; persist();
@@ -136,6 +136,7 @@ export function createLocalStore() {
     async uploadPhoto({ full, thumb, caption }) { const id = uid(); PARTS.set('g:' + id, full); S.gallery.push({ id, by: session, ts: Date.now(), thumb, caption: caption || '' }); persist(); listeners.forEach(f => f()); return { ok: true, id }; },
     async loadPhoto(id) { return PARTS.get('g:' + id) || null; },
     async deletePhoto(p) { PARTS.delete('g:' + p.id); S.gallery = S.gallery.filter(x => x.id !== p.id); persist(); return { ok: true }; },
+    async memRate(emp, v) { S.memRatings = S.memRatings.filter(x => x.id !== emp); if (v) S.memRatings.push({ id: emp, v, by: session, ts: Date.now() }); persist(); return { ok: true }; },
     async saveScore(game, data) {
       const id = game + '_' + session, cur = S.scores.find(x => x.id === id);
       const merge = (a, b) => { Object.entries(b).forEach(([k, v]) => { if (v && typeof v === 'object' && !Array.isArray(v) && a[k] && typeof a[k] === 'object') merge(a[k], v); else a[k] = v; }); return a; };
